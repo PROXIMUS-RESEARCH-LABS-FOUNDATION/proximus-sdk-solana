@@ -1,4 +1,4 @@
-import type { Reviewer } from "@proximus/sdk-solana";
+import type { Reviewer } from "@proximuslabs/sdk-solana";
 
 /** YOUR backend must authenticate the user and derive/validate authoritative payment data. */
 export const reviewer: Reviewer = async (action, options) => {

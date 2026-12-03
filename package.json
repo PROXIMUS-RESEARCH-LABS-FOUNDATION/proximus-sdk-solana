@@ -1,5 +1,5 @@
 {
-  "name": "@proximus/sdk-solana",
+  "name": "@proximuslabs/sdk-solana",
   "version": "0.2.0-alpha.2",
   "description": "Proximus solana API integration SDK - alpha",
   "type": "module",

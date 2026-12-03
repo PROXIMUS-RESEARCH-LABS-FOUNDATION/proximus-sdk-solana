@@ -1,6 +1,6 @@
 # Proximus Solana SDK
 
-`@proximus/sdk-solana` - `0.2.0-alpha.2`
+`@proximuslabs/sdk-solana` - `0.2.0-alpha.2`
 
 API-first integration foundation from PROXIMUS Research Labs Foundation. Use the hosted API or a gateway on your own infrastructure. This is an unaudited alpha, not a complete wallet, payment processor or security engine.
 
@@ -32,13 +32,13 @@ For hosted workflows, see [testing tutorials](https://www.proximus.sh/documentat
 Install the SDK in your application:
 
 ```sh
-npm install @proximus/sdk-solana@0.2.0-alpha.2
+npm install @proximuslabs/sdk-solana@0.2.0-alpha.2
 ```
 
 A direct public download is also available:
 
 ```sh
-npm install https://www.proximus.sh/sdk/proximus-sdk-solana-0.2.0-alpha.2.tgz
+npm install https://www.proximus.sh/sdk/proximuslabs-sdk-solana-0.2.0-alpha.2.tgz
 ```
 
 Create an API key in your PROXIMUS dashboard and pass it to the client. The SDK connects to `https://api.proximus.sh` by default. Customers do not deploy the security engine.
@@ -46,7 +46,7 @@ Create an API key in your PROXIMUS dashboard and pass it to the client. The SDK 
 ## Server quickstart
 
 ```js
-import { createSolanaClient, requireAllow } from "@proximus/sdk-solana";
+import { createSolanaClient, requireAllow } from "@proximuslabs/sdk-solana";
 
 const client = createSolanaClient({
   apiKey: process.env.PROXIMUS_API_KEY,
@@ -69,7 +69,7 @@ console.log(review.verdict);
 `solanaAction(input)` accepts serialized transaction bytes in base64, a 32-byte base58 public key and explicit cluster (`mainnet-beta`, `devnet`, `testnet`, `localnet`). Set `version` to `"legacy"` or `0`. Optional transfer metadata uses integer-string lamports up to unsigned 64-bit precision.
 
 ```js
-import { reviewAndSignTransaction } from "@proximus/sdk-solana";
+import { reviewAndSignTransaction } from "@proximuslabs/sdk-solana";
 const { result: signedTransaction } = await reviewAndSignTransaction(
   payment, reviewer, (base64, version) => yourWalletSigner(base64, version),
 );

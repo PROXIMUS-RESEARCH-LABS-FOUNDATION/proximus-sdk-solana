@@ -1,5 +1,5 @@
 // Run on your backend with real validated inputs. No signing or charging occurs.
-import { createSolanaClient, requireAllow } from "@proximus/sdk-solana";
+import { createSolanaClient, requireAllow } from "@proximuslabs/sdk-solana";
 
 const client = createSolanaClient({
   apiKey: process.env.PROXIMUS_API_KEY,
