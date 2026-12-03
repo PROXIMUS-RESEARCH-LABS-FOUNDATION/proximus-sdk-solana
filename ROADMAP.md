@@ -8,7 +8,7 @@ All five SDKs use the same versioned HTTP API. Hosted requests share the existin
 
 Browser, React Native and native applications call their own authenticated backend. That backend holds a scoped Proximus key, derives payment details from its own records and submits a review. The app keeps signing and payment execution in its existing wallet or payment provider. An allow verdict is a decision about the submitted payload, not proof of settlement or complete protection.
 
-The current release is `0.2.0-alpha.1` (Python `0.2.0a1`), installed from local packages until releases are published. It is an integration foundation, not an audited production security engine or a full wallet implementation.
+The current release is `0.2.0-alpha.2` (Python `0.2.0a2`), installed from local packages until releases are published. It is an integration foundation, not an audited production security engine or a full wallet implementation.
 
 ## Hosted platform status - 2026-11-06
 

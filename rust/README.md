@@ -1,6 +1,19 @@
 # Proximus Solana SDK
 
-Apache 2.0. Version 0.2.0-alpha.1. This package uses the same hosted or self-hosted review API as the TypeScript SDK. It is an alpha integration client, not an independent security engine or wallet.
+Apache 2.0. Version 0.2.0-alpha.2. This package uses the same hosted or self-hosted review API as the TypeScript SDK. It is an alpha integration client, not an independent security engine or wallet.
+
+
+## Protected execution in alpha.2
+
+All four language packages include protected execution and native security fee APIs. Use `protectAndExecute` in TypeScript/JavaScript, `protect_and_execute` in Python/Rust or `ProtectAndExecute` in Go. These methods require an exact action binding, matching environment, completed required checks, a live decision and an atomic server execution claim. A replay never invokes the callback. Use the claim execution ID as your payment-provider idempotency key and reconcile uncertain outcomes before retrying.
+
+The default required checks are `action_rules` and `decoded_effects`. Request `isolation_forest`, `hidden_markov` or `threat_intelligence` when your workflow requires them. Missing artifacts or evidence stop protected execution. `withContext` / `with_context` / `WithContext` attaches backend-derived observations without replacing existing chain fields.
+
+The client exposes fee availability, quote and settlement methods. A quote never transfers funds. The application obtains payer consent and uses its existing signer. Missing fee destinations or tariffs return unavailable. Fees currently support configured native EVM, SOL, BTC and NEAR transfers. PSP application fees, token fees, automatic splitting and refunds require separate adapters.
+
+Existing review-only and callback helpers remain compatibility APIs. Use the protected client workflow for server authorization. A legacy self-hosted reference gateway without the new endpoints fails closed and cannot authorize these calls.
+
+See the [complete integration contract](https://www.proximus.sh/documentation/security-protected-execution) for all languages, HTTP/MCP methods, data handling and supported decoding. The 146-entry catalog is coverage metadata, not a claim that every threat detector ran. Runtime model coverage depends on a promoted artifact and matching input features.
 
 ## Current SDK and hosted platform scope
 
@@ -32,7 +45,7 @@ This alpha crate is available as a local archive. Extract it and add a path depe
 
 ```toml
 [dependencies]
-proximus-sdk-solana = { path = "./proximus-sdk-solana-0.2.0-alpha.1" }
+proximus-sdk-solana = { path = "./proximus-sdk-solana-0.2.0-alpha.2" }
 ```
 
 ```sh

@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-pub const VERSION: &str = "0.2.0-alpha.1";
+pub const VERSION: &str = "0.2.0-alpha.2";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone)]
 pub struct Error {
@@ -148,6 +148,8 @@ impl Cancellation {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Action {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protection: Option<crate::protection::ProtectionRequirements>,
     pub request_id: String,
     pub network: String,
     pub action_type: String,

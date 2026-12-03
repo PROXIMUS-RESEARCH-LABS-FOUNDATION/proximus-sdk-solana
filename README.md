@@ -1,8 +1,21 @@
 # Proximus Solana SDK
 
-`@proximus/sdk-solana` - `0.2.0-alpha.1`
+`@proximus/sdk-solana` - `0.2.0-alpha.2`
 
 API-first integration foundation from PROXIMUS Research Labs Foundation. Use the hosted API or a gateway on your own infrastructure. This is an unaudited alpha, not a complete wallet, payment processor or security engine.
+
+
+## Protected execution in alpha.2
+
+All four language packages include protected execution and native security fee APIs. Use `protectAndExecute` in TypeScript/JavaScript, `protect_and_execute` in Python/Rust or `ProtectAndExecute` in Go. These methods require an exact action binding, matching environment, completed required checks, a live decision and an atomic server execution claim. A replay never invokes the callback. Use the claim execution ID as your payment-provider idempotency key and reconcile uncertain outcomes before retrying.
+
+The default required checks are `action_rules` and `decoded_effects`. Request `isolation_forest`, `hidden_markov` or `threat_intelligence` when your workflow requires them. Missing artifacts or evidence stop protected execution. `withContext` / `with_context` / `WithContext` attaches backend-derived observations without replacing existing chain fields.
+
+The client exposes fee availability, quote and settlement methods. A quote never transfers funds. The application obtains payer consent and uses its existing signer. Missing fee destinations or tariffs return unavailable. Fees currently support configured native EVM, SOL, BTC and NEAR transfers. PSP application fees, token fees, automatic splitting and refunds require separate adapters.
+
+Existing review-only and callback helpers remain compatibility APIs. Use the protected client workflow for server authorization. A legacy self-hosted reference gateway without the new endpoints fails closed and cannot authorize these calls.
+
+See the [complete integration contract](https://www.proximus.sh/documentation/security-protected-execution) for all languages, HTTP/MCP methods, data handling and supported decoding. The 146-entry catalog is coverage metadata, not a claim that every threat detector ran. Runtime model coverage depends on a promoted artifact and matching input features.
 
 ## Current SDK and hosted platform scope
 
@@ -10,23 +23,25 @@ Reviewed 2026-12-03 against the alpha source and hosted documentation. Serialize
 
 Agent wallet custody, the eligible $50/action automatic spending allowance, manual EVM bridging, workspace RPC overrides, protocol inventory and isolated contract tests are hosted dashboard workflows. They are not additional methods in this package. A dashboard session route is not an API-key SDK endpoint. API clients continue to use the documented review and monitoring contract at `https://api.proximus.sh`.
 
-Use [SDK capabilities](https://www.proximus.sh/documentation/sdk-capabilities) for the language and feature matrix, [this SDK's guide](https://www.proximus.sh/documentation/sdk-solana) for request examples and [SDK installation](https://www.proximus.sh/documentation/sdk-installation) for local alpha downloads. Registry publication is pending. Compare downloaded archives with the release [SHA256SUMS](https://www.proximus.sh/sdk/SHA256SUMS) before installation.
+Use [SDK capabilities](https://www.proximus.sh/documentation/sdk-capabilities) for the language and feature matrix, [this SDK's guide](https://www.proximus.sh/documentation/sdk-solana) for request examples and [SDK installation](https://www.proximus.sh/documentation/sdk-installation) for public installation commands. Compare downloaded archives with the release [SHA256SUMS](https://www.proximus.sh/sdk/SHA256SUMS) before installation.
 
 For hosted workflows, see [testing tutorials](https://www.proximus.sh/documentation/testing-tutorial), [protocol testing](https://www.proximus.sh/documentation/protocol-testing), [interactive maps](https://www.proximus.sh/documentation/test-maps), [Agent wallets](https://www.proximus.sh/documentation/agent-wallets) and [RPC settings](https://www.proximus.sh/documentation/environment-variables).
 
 ## Install
 
-These packages are not on npm yet. Build this checkout and install its tarball:
+Install the SDK in your application:
 
 ```sh
-npm install
-npm run build
-npm pack
-# In your application:
-npm install /path/to/proximus-sdk-solana-0.2.0-alpha.1.tgz
+npm install @proximus/sdk-solana@0.2.0-alpha.2
 ```
 
-The website's dashboard SDK guide also offers locally built tarballs. No production keys or database credentials belong in this repository.
+A direct public download is also available:
+
+```sh
+npm install https://www.proximus.sh/sdk/proximus-sdk-solana-0.2.0-alpha.2.tgz
+```
+
+Create an API key in your PROXIMUS dashboard and pass it to the client. The SDK connects to `https://api.proximus.sh` by default. Customers do not deploy the security engine.
 
 ## Server quickstart
 
@@ -96,11 +111,11 @@ Tests cover transport failures, cancellation, idempotency headers, exact amounts
 
 ## License and roadmap
 
-Apache-2.0, copyright PROXIMUS Research Labs Foundation. See LICENSE and NOTICE. No packages have been published by this change. See ROADMAP.md for the staged plan; full binary parsers, provider conformance, audited compute, native libraries and production self-hosting are follow-up work.
+Apache-2.0, copyright PROXIMUS Research Labs Foundation. See LICENSE and NOTICE. See ROADMAP.md for the staged plan; full binary parsers, provider conformance, audited compute, native libraries and production self-hosting are follow-up work.
 
 ## Language packages
 
-All five SDK products are available in TypeScript, Go, Python and Rust under Apache 2.0. The TypeScript package stays at the repository root. Each language has typed feature inputs, guarded execution, exact amounts, hosted/self-hosted URLs, examples and loopback HTTP tests.
+All six SDK products are available in TypeScript, Go, Python and Rust under Apache 2.0. The TypeScript package stays at the repository root. Each language has typed feature inputs, guarded execution, exact amounts, hosted/self-hosted URLs, examples and loopback HTTP tests.
 
 | Language | Package and setup |
 | --- | --- |
@@ -109,7 +124,7 @@ All five SDK products are available in TypeScript, Go, Python and Rust under Apa
 | Python | [python/README.md](python/README.md) - Python 3.10+, standard library, typed inputs |
 | Rust | [rust/README.md](rust/README.md) - blocking reqwest, serde types |
 
-The 0.2.0-alpha.1 packages are available as local archives until registry publication. Python uses the equivalent version 0.2.0a1. No package has been published to npm, PyPI, crates.io or a Go release tag by this change.
+Public release packages are available through the installation guide. Python uses the equivalent version 0.2.0a2. The guide selects a verified registry release or a direct PROXIMUS package URL for each language.
 
 Language contract fixtures live in `test/fixtures/language-contract.json` and are copied unchanged into each language package. Root tests verify TypeScript outputs against these fixtures. Website packaging rejects transport or fixture drift. Run every language test job before a release.
 

@@ -4,3 +4,6 @@ mod core;
 mod solana;
 pub use core::*;
 pub use solana::*;
+
+mod protection;
+pub use protection::*;

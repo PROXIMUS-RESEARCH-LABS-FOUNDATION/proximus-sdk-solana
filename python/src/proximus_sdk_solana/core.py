@@ -13,10 +13,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, TypeVar
 
-VERSION = "0.2.0-alpha.1"
+VERSION = "0.2.0-alpha.2"
 Verdict = Literal["allow", "challenge", "block"]
 T = TypeVar("T")
 
@@ -145,6 +146,7 @@ class Action:
     account: str | None = None
     context: dict[str, Any] | None = None
     user_ref_hash: str | None = None
+    protection: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result = {
@@ -154,7 +156,7 @@ class Action:
             "origin": self.origin,
             "payload": self.payload,
         }
-        for key in ("account", "context", "user_ref_hash"):
+        for key in ("account", "context", "user_ref_hash", "protection"):
             value = getattr(self, key)
             if value is not None:
                 result[key] = value
@@ -419,6 +421,60 @@ class Client:
             raise ProximusError("Invalid stored review response.", "INVALID_RESPONSE")
         return result["review"]
 
+    def protect(self, action: Action, *, requirements=None, cancel=None):
+        stable = action.validated()
+        environment = "sandbox" if self._api_key.startswith("prox_test_") else "production"
+        stable.protection = {"expected_environment": environment, "max_age_seconds": 120, "required_checks": ["action_rules", "decoded_effects"], **(stable.protection or {}), **(requirements or {})}
+        if stable.protection["expected_environment"] != environment:
+            raise ProximusError("API key and action environments differ.", "ENVIRONMENT_MISMATCH")
+        return stable, self.review(stable, cancel=cancel)
+
+    def protect_and_execute(self, action: Action, execute, *, execution_id=None, requirements=None, cancel=None):
+        stable, review = self.protect(action, requirements=requirements, cancel=cancel)
+        require_executable(stable, review)
+        execution_id = identifier(execution_id or stable.request_id)
+        claim = self.request("/v1/security/executions/claim", method="POST", body={"action": stable.to_dict(), "execution_id": execution_id}, cancel=cancel)
+        if not isinstance(claim, dict) or claim.get("ok") is not True or claim.get("execute") is not True or claim.get("replayed") is not False or claim.get("execution_id") != execution_id or claim.get("request_id") != stable.request_id or claim.get("environment") != review.environment or claim.get("action_digest") != review.raw["binding"]["action_digest"] or claim.get("expires_at_ms") != review.raw["binding"]["expires_at_ms"]:
+            raise ProximusError("Execution already claimed or not authorized. Reconcile with the provider.", "EXECUTION_NOT_AUTHORIZED")
+        require_executable(stable, review)
+        cancelled(cancel)
+        return review, execute(copy.deepcopy(stable), copy.deepcopy(claim), review)
+
+    def report_execution(self, execution_id, status, transaction_reference=None, *, cancel=None):
+        one_of(status, ("submitted", "failed", "unknown"), "execution status")
+        body = {"execution_id": identifier(execution_id), "status": status}
+        if transaction_reference is not None:
+            body["transaction_reference"] = text(transaction_reference, "transaction reference")
+        return self.request("/v1/security/executions/report", method="POST", body=body, cancel=cancel)
+
+    def fee_capabilities(self, *, cancel=None):
+        return self.request("/v1/security/fees/capabilities", cancel=cancel)
+
+    def quote_fee(self, review_request_id, rail, *, cancel=None):
+        one_of(rail, ("near", "solana", "evm", "bitcoin"), "fee rail")
+        return self.request("/v1/security/fees/quote", method="POST", body={"review_request_id": identifier(review_request_id), "rail": rail}, cancel=cancel)
+
+    def settle_fee(self, quote_id, transaction_reference, *, cancel=None):
+        return self.request("/v1/security/fees/settle", method="POST", body={"quote_id": text(quote_id, "quote ID"), "transaction_reference": text(transaction_reference, "transaction reference")}, cancel=cancel)
+
+
+def require_executable(action: Action, review: Review) -> None:
+    Review.parse(review.raw, action.request_id)
+    review.require_allow()
+    b = review.raw.get("binding")
+    now = time.time() * 1000
+    if not action.protection or not isinstance(b, dict) or b.get("version") != "proximus-decision-v1" or b.get("executable") is not True or b.get("environment") != action.protection["expected_environment"] or review.environment != b.get("environment") or b.get("action") != action.to_dict() or b.get("missing_checks") != [] or b.get("required_checks") != action.protection["required_checks"] or not isinstance(b.get("action_digest"), str) or not re.fullmatch(r"[a-f0-9]{64}", b["action_digest"]) or type(b.get("expires_at_ms")) is not int or not now < b["expires_at_ms"] <= now + 300000:
+        raise ProximusError("Decision is stale, incomplete or does not bind this action.", "NOT_EXECUTABLE")
+
 
 def request_id() -> str:
     return str(uuid.uuid4())
+
+
+def with_context(action: Action, context: dict[str, Any]) -> Action:
+    stable = action.validated()
+    for key, value in context.items():
+        if stable.context and key in stable.context and stable.context[key] != value:
+            raise ProximusError("Context would replace a bound field.", "ACTION_CHANGED")
+    stable.context = {**(stable.context or {}), **copy.deepcopy(context)}
+    return stable.validated()

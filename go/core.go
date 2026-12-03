@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "0.2.0-alpha.1"
+const Version = "0.2.0-alpha.2"
 
 type Error struct {
 	Code       string
@@ -141,14 +141,15 @@ func RequestID() string {
 }
 
 type Action struct {
-	RequestID   string         `json:"request_id"`
-	Network     string         `json:"network"`
-	ActionType  string         `json:"action_type"`
-	Origin      string         `json:"origin"`
-	Payload     map[string]any `json:"payload"`
-	Account     string         `json:"account,omitempty"`
-	Context     map[string]any `json:"context,omitempty"`
-	UserRefHash string         `json:"user_ref_hash,omitempty"`
+	Protection  *ProtectionRequirements `json:"protection,omitempty"`
+	RequestID   string                  `json:"request_id"`
+	Network     string                  `json:"network"`
+	ActionType  string                  `json:"action_type"`
+	Origin      string                  `json:"origin"`
+	Payload     map[string]any          `json:"payload"`
+	Account     string                  `json:"account,omitempty"`
+	Context     map[string]any          `json:"context,omitempty"`
+	UserRefHash string                  `json:"user_ref_hash,omitempty"`
 }
 
 func (a Action) Validate() error {

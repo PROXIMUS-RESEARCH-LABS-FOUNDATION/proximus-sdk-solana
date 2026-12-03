@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 PROXIMUS Research Labs Foundation
 /** Shared transport contract. Keep identical in all review SDK packages. */
-export const SDK_VERSION = "0.2.0-alpha.1";
+export const SDK_VERSION = "0.2.0-alpha.2";
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Network = "bank" | "evm" | "solana" | "bitcoin" | "agent" | "web";
 export type ActionType = "wallet_approval" | "wallet_signature" | "card_payment" | "bank_transfer" | "account_recovery" | "web_session" | "agent_action";
@@ -14,6 +14,7 @@ export interface ReviewAction {
   payload: Record<string, Json>;
   context?: Record<string, Json>;
   user_ref_hash?: string;
+  protection?: ProtectionRequirements;
 }
 export interface Review {
   ok: true;
@@ -85,7 +86,7 @@ export function snapshot<T>(value: T): T {
 }
 export function validateAction(action: ReviewAction): ReviewAction {
   identifier(action.request_id); origin(action.origin);
-  if (Object.keys(action).some(key => !["request_id", "network", "action_type", "origin", "account", "payload", "context", "user_ref_hash"].includes(key))) throw new ProximusError("Unknown review field.", "VALIDATION");
+  if (Object.keys(action).some(key => !["request_id", "network", "action_type", "origin", "account", "payload", "context", "user_ref_hash", "protection"].includes(key))) throw new ProximusError("Unknown review field.", "VALIDATION");
   if (action.context !== undefined && (!action.context || typeof action.context !== "object" || Array.isArray(action.context))) throw new ProximusError("Context must be an object.", "VALIDATION");
   const networks: Record<ActionType, readonly Network[]> = {
     wallet_approval: ["bitcoin", "evm", "solana"], wallet_signature: ["bitcoin", "evm", "solana"],
@@ -181,7 +182,7 @@ export function createClient(options: ClientOptions) {
     const stable = validateAction(action);
     return validateReview(await request("/v1/review/action", "POST", stable, stable.request_id, opts), stable.request_id);
   };
-  return Object.freeze({ review, request, async getReview(id: string, opts?: RequestOptions): Promise<Record<string, unknown>> {
+  return Object.freeze({ review, request, ...protectionMethods({ review, request }, apiKey.startsWith("prox_test_") ? "sandbox" : "production"), async getReview(id: string, opts?: RequestOptions): Promise<Record<string, unknown>> {
     const data = await request(`/v1/reviews/${identifier(id)}`, "GET", undefined, undefined, opts) as Record<string, unknown>;
     if (!data || data.ok !== true || !data.review || typeof data.review !== "object" || (data.review as Record<string, unknown>).request_id !== id) throw new ProximusError("Invalid stored review response.", "INVALID_RESPONSE");
     return data.review as Record<string, unknown>;
@@ -194,4 +195,72 @@ export function base64Bytes(value: string, label: string, maxBytes = 32768): Uin
   for (const char of chars) { acc = (acc << 6) | alphabet.indexOf(char); bits += 6; if (bits >= 8) { bits -= 8; result.push((acc >> bits) & 255); } }
   if ((acc & ((1 << bits) - 1)) !== 0 || result.length > maxBytes) throw new ProximusError(`Invalid base64 ${label}.`, "VALIDATION");
   return new Uint8Array(result);
+}
+
+export interface ProtectionRequirements {
+  expected_environment: "sandbox" | "production";
+  max_age_seconds: number;
+  required_checks: ("action_rules" | "decoded_effects" | "isolation_forest" | "hidden_markov" | "external_state" | "threat_intelligence")[];
+}
+export interface ExecutionClaim {
+  ok: true; execution_id: string; request_id: string; environment: string;
+  action_digest: string; expires_at: string; expires_at_ms: number; replayed: boolean; execute: boolean;
+}
+export type FeeRail = "near" | "solana" | "evm" | "bitcoin";
+export interface FeeQuote {
+  ok: true; quote_id: string; review_request_id: string; action_digest: string; environment: string; rail: FeeRail; asset: string; chain: string;
+  sender: string; recipient: string; amount_atomic: string; fee_atomic: string; rate_ppm: number; issued_at: string; expires_at: string;
+  collection_status: "unpaid" | "confirmed";
+}
+function equalJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const aa = a as Record<string, unknown>, bb = b as Record<string, unknown>;
+  return Object.keys(aa).length === Object.keys(bb).length && Object.keys(aa).every(k => Object.hasOwn(bb, k) && equalJson(aa[k], bb[k]));
+}
+export function requireExecutable(action: ReviewAction, review: Review, now = Date.now()): void {
+  validateReview(review, action.request_id); requireAllow(review);
+  const binding = review.binding as Record<string, unknown> | undefined;
+  if (!action.protection || !binding || binding.version !== "proximus-decision-v1" || binding.executable !== true || binding.environment !== action.protection.expected_environment || review.environment !== binding.environment || !equalJson(binding.action, action) || !Array.isArray(binding.missing_checks) || binding.missing_checks.length || !Array.isArray(binding.required_checks) || !equalJson(binding.required_checks, action.protection.required_checks) || typeof binding.action_digest !== "string" || !/^[a-f0-9]{64}$/.test(binding.action_digest) || typeof binding.expires_at_ms !== "number" || !Number.isSafeInteger(binding.expires_at_ms) || binding.expires_at_ms <= now || binding.expires_at_ms > now + 300000) {
+    throw new ProximusError("Decision is stale, incomplete or does not bind this exact action and environment.", "NOT_EXECUTABLE");
+  }
+}
+function protectionMethods(client: {review: Reviewer; request: (path: string, method: "GET" | "POST", body?: unknown, id?: string, options?: RequestOptions) => Promise<unknown>}, environment: "sandbox" | "production") {
+  const protect = async (action: ReviewAction, requirements: Partial<ProtectionRequirements> = {}, options?: RequestOptions) => {
+    const stable = validateAction({ ...action, protection: { expected_environment: environment, max_age_seconds: 120, required_checks: ["action_rules", "decoded_effects"], ...action.protection, ...requirements } });
+    if (stable.protection!.expected_environment !== environment) throw new ProximusError("API key and action environments differ.", "ENVIRONMENT_MISMATCH");
+    const review = await client.review(stable, options);
+    return Object.freeze({ action: stable, review });
+  };
+  return {
+    protect,
+    async protectAndExecute<T>(action: ReviewAction, execute: (action: ReviewAction, claim: ExecutionClaim, review: Review) => Promise<T>, options: RequestOptions & { executionId?: string; requirements?: Partial<ProtectionRequirements> } = {}) {
+      const checked = await protect(action, options.requirements, options);
+      requireExecutable(checked.action, checked.review);
+      const executionId = identifier(options.executionId ?? action.request_id, "execution ID");
+      const claim = await client.request("/v1/security/executions/claim", "POST", { action: checked.action, execution_id: executionId }, undefined, options) as ExecutionClaim;
+      if (!claim || claim.ok !== true || claim.execute !== true || claim.replayed !== false || claim.execution_id !== executionId || claim.request_id !== checked.action.request_id || claim.environment !== environment || claim.action_digest !== (checked.review.binding as Record<string, unknown>).action_digest || claim.expires_at_ms !== (checked.review.binding as Record<string, unknown>).expires_at_ms || !Number.isFinite(Date.parse(claim.expires_at)) || Date.parse(claim.expires_at) <= Date.now()) throw new ProximusError("Execution was already claimed or could not be authorized. Reconcile with your provider before retrying.", "EXECUTION_NOT_AUTHORIZED");
+      requireExecutable(checked.action, checked.review);
+      if (options.signal?.aborted) throw new ProximusError("Request cancelled after claim. Reconcile before retrying.", "ABORTED");
+      // There is deliberately no callback retry. Use claim.execution_id as the
+      // provider idempotency key and report the observed result separately.
+      return { ...checked, claim: snapshot(claim), result: await execute(checked.action, snapshot(claim), checked.review) };
+    },
+    reportExecution(executionId: string, status: "submitted" | "failed" | "unknown", transactionReference?: string, options?: RequestOptions) {
+      return client.request("/v1/security/executions/report", "POST", { execution_id: identifier(executionId), status, ...(transactionReference ? { transaction_reference: text(transactionReference, "transaction reference") } : {}) }, undefined, options);
+    },
+    feeCapabilities(options?: RequestOptions) { return client.request("/v1/security/fees/capabilities", "GET", undefined, undefined, options); },
+    async quoteFee(reviewRequestId: string, rail: FeeRail, options?: RequestOptions): Promise<FeeQuote> {
+      const quote = await client.request("/v1/security/fees/quote", "POST", {review_request_id: identifier(reviewRequestId), rail}, undefined, options) as FeeQuote;
+      if (!quote || quote.ok !== true || quote.environment !== environment || quote.rail !== rail || !Number.isFinite(Date.parse(quote.expires_at)) || Date.parse(quote.expires_at) <= Date.now()) throw new ProximusError("Invalid or expired fee quote.", "INVALID_RESPONSE");
+      integer(quote.fee_atomic, "fee"); return snapshot(quote);
+    },
+    settleFee(quoteId: string, transactionReference: string, options?: RequestOptions) { return client.request("/v1/security/fees/settle", "POST", {quote_id: text(quoteId, "quote ID"), transaction_reference: text(transactionReference, "transaction reference")}, undefined, options); }
+  };
+}
+
+/** Add server-derived context before review. Existing chain/cluster fields cannot be replaced. */
+export function withContext(action: ReviewAction, context: Record<string, Json>): ReviewAction {
+  for (const [key,value] of Object.entries(context)) if (action.context && Object.hasOwn(action.context,key) && !equalJson(action.context[key],value)) throw new ProximusError("Context would replace a bound field.","ACTION_CHANGED");
+  return validateAction({...action,context:{...action.context,...context}});
 }

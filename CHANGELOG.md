@@ -7,7 +7,7 @@
 - Distinguish offline contract tests from live example requests.
 - Keep package versions unchanged. No runtime API or registry release is introduced by this documentation update.
 
-## 0.2.0-alpha.1
+## 0.2.0-alpha.2
 
 - Add Go, Python and Rust implementations alongside the TypeScript SDK.
 - Match payment/wallet action envelopes and review decisions across all four languages.
@@ -18,3 +18,9 @@
 ## 0.1.0-alpha.1
 
 - Initial TypeScript integration packages and self-hosted reference gateway.
+
+## 0.2.0-alpha.2
+
+- Add protected execution claims, binding and expiry checks in four languages
+- Add fee capability, quote, settlement and execution report methods
+- Preserve backend context and add regression coverage for failed authorization
