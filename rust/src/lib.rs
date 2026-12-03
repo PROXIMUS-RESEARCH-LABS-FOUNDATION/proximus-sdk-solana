@@ -7,3 +7,6 @@ pub use solana::*;
 
 mod protection;
 pub use protection::*;
+
+mod payment;
+pub use payment::*;

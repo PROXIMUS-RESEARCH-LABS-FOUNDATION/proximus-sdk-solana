@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.5 - 2026-12-03
+
+- Add matching payment fee estimates and guarded provider execution in Python, Go and Rust.
+- Verify exact cross-language amounts, quote expiry, reserve limits and one-time execution with shared fixtures.
 
 - Add `estimatePaymentFees` with exact atomic-unit totals, a decreasing effective service fee, partner fees and a network-cost reserve.
 - Add `prepareAndExecutePayment` to compose a payment with an existing provider, review the final action and invoke execution once after authorization. Expired provider quotes, incomplete checks and changed actions stop execution.

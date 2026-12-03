@@ -7,13 +7,13 @@ Review Solana transactions before your wallet signs them. Create an API key in y
 Install the SDK in your application:
 
 ```sh
-npm install @proximuslabs/sdk-solana@0.2.0-alpha.4
+npm install @proximuslabs/sdk-solana@0.2.0-alpha.5
 ```
 
 A direct public download is also available:
 
 ```sh
-npm install https://www.proximus.sh/sdk/proximuslabs-sdk-solana-0.2.0-alpha.4.tgz
+npm install https://www.proximus.sh/sdk/proximuslabs-sdk-solana-0.2.0-alpha.5.tgz
 ```
 
 Create an API key in your PROXIMUS dashboard and pass it to the client. The SDK connects to `https://api.proximus.sh` by default. Customers do not deploy the security engine.
@@ -94,7 +94,7 @@ All six SDK products are available in TypeScript, Go, Python and Rust under Apac
 | Python | [python/README.md](python/README.md) - Python 3.10+, standard library, typed inputs |
 | Rust | [rust/README.md](rust/README.md) - blocking reqwest, serde types |
 
-Public release packages are available through the installation guide. Python uses the equivalent version 0.2.0a4. The guide selects a verified registry release or a direct PROXIMUS package URL for each language.
+Public release packages are available through the installation guide. Python uses the equivalent version 0.2.0a5. The guide selects a verified registry release or a direct PROXIMUS package URL for each language.
 
 ## Platform APIs
 
@@ -107,3 +107,11 @@ Bug reports, examples and pull requests are welcome. Read [CONTRIBUTING.md](CONT
 ## License
 
 Copyright 2026 PROXIMUS Research Labs Foundation. The SDK is licensed under Apache 2.0, which permits integration, modification and commercial use subject to its terms. The license grants permission to use the code, it does not transfer copyright or grant rights to PROXIMUS trademarks. Hosted services have separate access and pricing terms. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Payment fee estimates
+
+Use `estimatePaymentFees` to calculate the PROXIMUS curve, partner fees and a network-cost reserve in exact atomic units. `prepareAndExecutePayment` calls your existing provider to prepare the complete unsigned payment, reviews that final action and invokes execution once after authorization. Include every fee recipient and amount before review.
+
+The same workflow is available as `estimate_payment_fees` and `prepare_and_execute_payment` in Python and Rust, and `EstimatePaymentFees` and `PrepareAndExecutePayment` in Go. Amounts use integer strings. The estimate does not sign a transaction or collect a payment.
+
+See [payment integration](https://www.proximus.sh/documentation/sdk-payment-integration) for arguments, return values, examples and supported execution responsibilities.
