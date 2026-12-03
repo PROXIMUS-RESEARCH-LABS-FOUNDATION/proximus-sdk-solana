@@ -1,0 +1,3 @@
+include LICENSE NOTICE SECURITY.md
+recursive-include tests *.py *.json
+recursive-include examples *.py *.json

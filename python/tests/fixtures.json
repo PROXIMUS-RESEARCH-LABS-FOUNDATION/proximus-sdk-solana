@@ -1,0 +1,182 @@
+{
+  "cases": [
+    {
+      "name": "solana_0",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      },
+      "expected": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "network": "solana",
+        "action_type": "wallet_signature",
+        "account": "11111111111111111111111111111111",
+        "payload": {
+          "transaction_base64": "AQID",
+          "transaction_version": "legacy",
+          "transfers": [
+            {
+              "recipient": "11111111111111111111111111111111",
+              "lamports": "18446744073709551615"
+            }
+          ]
+        },
+        "context": {
+          "cluster": "devnet"
+        }
+      }
+    },
+    {
+      "name": "solana_1",
+      "input": {
+        "request_id": "solana_1",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": 0,
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      },
+      "expected": {
+        "request_id": "solana_1",
+        "origin": "https://merchant.example",
+        "network": "solana",
+        "action_type": "wallet_signature",
+        "account": "11111111111111111111111111111111",
+        "payload": {
+          "transaction_base64": "AQID",
+          "transaction_version": 0,
+          "transfers": [
+            {
+              "recipient": "11111111111111111111111111111111",
+              "lamports": "18446744073709551615"
+            }
+          ]
+        },
+        "context": {
+          "cluster": "devnet"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "bad_id",
+      "input": {
+        "request_id": "bad/id",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad_origin",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "file:///tmp/test",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid_key",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+        "transaction_base64": "AQID",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lamport_overflow",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551616"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad_base64",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "not-base64",
+        "version": "legacy",
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad_version",
+      "input": {
+        "request_id": "solana_0",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": 1,
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      }
+    }
+  ]
+}

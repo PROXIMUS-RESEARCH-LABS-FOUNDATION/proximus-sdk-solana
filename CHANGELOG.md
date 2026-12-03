@@ -1,0 +1,20 @@
+# Changelog
+
+## Documentation refresh - 2026-11-06
+
+- Document the current SDK boundary separately from hosted wallets, RPC settings, testing and maps.
+- Link current tutorials and checksum-verified local downloads across all four languages.
+- Distinguish offline contract tests from live example requests.
+- Keep package versions unchanged. No runtime API or registry release is introduced by this documentation update.
+
+## 0.2.0-alpha.1
+
+- Add Go, Python and Rust implementations alongside the TypeScript SDK.
+- Match payment/wallet action envelopes and review decisions across all four languages.
+- Add typed inputs, guarded execution, monitoring and bounded sandbox test helpers.
+- Add contract fixtures, transport tests, native language CI, examples and local package artifacts.
+- Preserve configurable hosted/self-hosted API URLs and Apache 2.0 licensing.
+
+## 0.1.0-alpha.1
+
+- Initial TypeScript integration packages and self-hosted reference gateway.

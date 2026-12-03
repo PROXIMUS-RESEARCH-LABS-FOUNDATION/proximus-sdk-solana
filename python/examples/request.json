@@ -1,0 +1,14 @@
+{
+  "request_id": "solana_0",
+  "origin": "https://merchant.example",
+  "cluster": "devnet",
+  "account": "11111111111111111111111111111111",
+  "transaction_base64": "AQID",
+  "version": "legacy",
+  "transfers": [
+    {
+      "recipient": "11111111111111111111111111111111",
+      "lamports": "18446744073709551615"
+    }
+  ]
+}

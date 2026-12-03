@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "proximus-sdk-solana"
+version = "0.2.0a1"
+description = "Proximus solana API integration SDK"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "PROXIMUS Research Labs Foundation"}]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Typing :: Typed"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.setuptools.package-data]
+"proximus_sdk_solana" = ["py.typed"]
+
+[project.urls]
+Repository = "https://github.com/PROXIMUS-RESEARCH-LABS-FOUNDATION/proximus-sdk-solana"
+Issues = "https://github.com/PROXIMUS-RESEARCH-LABS-FOUNDATION/proximus-sdk-solana/issues"
+Documentation = "https://www.proximus.sh/documentation/sdk-solana"

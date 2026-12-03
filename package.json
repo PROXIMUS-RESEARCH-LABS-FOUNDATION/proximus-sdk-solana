@@ -1,0 +1,60 @@
+{
+  "name": "@proximus/sdk-solana",
+  "version": "0.2.0-alpha.1",
+  "description": "Proximus solana API integration SDK - alpha",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "examples",
+    "NOTICE",
+    "ROADMAP.md",
+    "src"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "proximus",
+    "security",
+    "solana"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PROXIMUS-RESEARCH-LABS-FOUNDATION/proximus-sdk-solana.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PROXIMUS-RESEARCH-LABS-FOUNDATION/proximus-sdk-solana/issues"
+  },
+  "homepage": "https://www.proximus.sh/documentation/sdk-solana"
+}

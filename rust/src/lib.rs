@@ -1,0 +1,6 @@
+//! Proximus solana SDK. Backend secrets only; configurable hosted or self-hosted API.
+#[allow(dead_code)]
+mod core;
+mod solana;
+pub use core::*;
+pub use solana::*;

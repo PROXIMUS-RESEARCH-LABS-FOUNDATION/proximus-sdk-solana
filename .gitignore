@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.tgz
+.env
+.env.*
+!.env.example
+*.sqlite*
+coverage/
+.DS_Store
+
+**/__pycache__/
+**/*.pyc
+**/*.egg-info/
+**/target/
+**/build/
+**/.venv/
+**/.ruff_cache/
