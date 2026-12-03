@@ -55,5 +55,8 @@
   "bugs": {
     "url": "https://github.com/PROXIMUS-RESEARCH-LABS-FOUNDATION/proximus-sdk-solana/issues"
   },
-  "homepage": "https://www.proximus.sh/documentation/sdk-solana"
+  "homepage": "https://www.proximus.sh/documentation/sdk-solana",
+  "dependencies": {
+    "decimal.js": "10.6.0"
+  }
 }

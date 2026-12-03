@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add `estimatePaymentFees` with exact atomic-unit totals, a decreasing effective service fee, partner fees and a network-cost reserve.
+- Add `prepareAndExecutePayment` to compose a payment with an existing provider, review the final action and invoke execution once after authorization. Expired provider quotes, incomplete checks and changed actions stop execution.
+- Add `reconcilePaymentGas` to calculate the unused reserve. Collection and refunds remain the payment provider's responsibility.
+
 ## 0.2.0-alpha.4
 
 - Require bound decisions and one-time execution claims in every signing and payment helper.

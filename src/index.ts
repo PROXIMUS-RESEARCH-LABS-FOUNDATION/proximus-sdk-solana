@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 PROXIMUS Research Labs Foundation
 export * from "./core.js";
+export * from "./payment.js";
 import { base64Bytes, createClient, integer, oneOf, ProximusError, reviewAndExecute, validateAction, type ClientOptions, type RequestOptions, type Reviewer, type ReviewAction } from "./core.js";
 export type SolanaCluster = "mainnet-beta" | "devnet" | "testnet" | "localnet";
 export function publicKey(value: string): string {
