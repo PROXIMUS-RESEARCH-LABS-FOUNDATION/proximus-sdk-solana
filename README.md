@@ -52,7 +52,7 @@ const { result: signedTransaction } = await reviewAndSignTransaction(
 
 `reviewer` calls your authenticated backend, which returns `await client.authorize(action)`. A review-only response cannot authorize signing. Adapt your existing wallet or [Wallet Standard](https://github.com/wallet-standard/wallet-standard) implementation to the signing callback. The SDK does not hold keys or broadcast transactions.
 
-The alpha validates the envelope/encoding and account byte length, not transaction binary structure, instruction semantics, blockhash validity, address lookup tables, signer/account binding or consistency of supplied transfer metadata. Validate these fields and simulate the transaction in your wallet or backend before signing. A declared version does not independently prove the transaction's version.
+The local action builder validates encoding and envelope fields. The hosted engine decodes supported instructions, checks the serialized version and signer binding, resolves v0 lookup tables and simulates unchanged transactions through configured RPCs. Token-2022 checked transfers and approvals include supported extension and transfer-fee checks. Active transfer hooks, confidential transfers, unknown extensions, arbitrary programs and multisig token authorities remain incomplete. Missing required coverage stops protected execution. The wallet remains responsible for signing and confirmation.
 
 ## Protect an action
 
