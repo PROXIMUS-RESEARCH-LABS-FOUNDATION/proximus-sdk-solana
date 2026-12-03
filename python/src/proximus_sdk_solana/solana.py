@@ -53,9 +53,9 @@ def solana_action(payment: SolanaPayment) -> Action:
     if not (
         payment.version == "legacy"
         or type(payment.version) is int
-        and payment.version == 0
+        and payment.version in (0, 1)
     ):
-        invalid("Use legacy or version 0.")
+        invalid("Use legacy, version 0 or version 1.")
     base64_bytes(payment.transaction_base64, "transaction", 16384)
     if len(payment.transfers) > 128:
         invalid("Too many transfers.")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-alpha.4
+
+- Require bound decisions and one-time execution claims in every signing and payment helper.
+- Add backend authorization and current security capabilities in all four languages.
+- Require chain-state coverage by default for Solana protected execution.
+- Clarify copyright and integration rights.
+
+
 ## 0.2.0-alpha.3
 
 - Simplified installation and protected execution guidance across all languages.

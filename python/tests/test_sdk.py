@@ -19,6 +19,14 @@ def build(value, signature=False):
     return solana_action(SolanaPayment(**value))
 
 
+def authorization(action, verdict="allow"):
+    bound = copy.deepcopy(action.to_dict())
+    bound.setdefault("protection", {"expected_environment":"sandbox","max_age_seconds":120,"required_checks":["action_rules","decoded_effects"]})
+    env=bound["protection"]["expected_environment"]; expiry=int(time.time()*1000)+120000
+    return Review.parse({"ok":True,"request_id":action.request_id,"analysis_status":"completed","verdict":verdict,"risk_score":0,"environment":env,
+      "binding":{"version":"proximus-decision-v1","action":bound,"environment":env,"action_digest":"a"*64,"executable":True,"required_checks":bound["protection"]["required_checks"],"missing_checks":[],"expires_at_ms":expiry},
+      "execution_claim":{"ok":True,"execution_id":action.request_id,"request_id":action.request_id,"environment":env,"action_digest":"a"*64,"execute":True,"replayed":False,"expires_at_ms":expiry}}, action.request_id)
+
 class ContractTests(unittest.TestCase):
     def test_cross_language_fixtures(self):
         for case in FIXTURES["cases"]:
@@ -40,17 +48,7 @@ class ContractTests(unittest.TestCase):
         action = build(FIXTURES["cases"][0]["input"])
         for verdict in ("allow", "challenge", "block"):
             calls = []
-            reviewer = lambda a: Review.parse(
-                {
-                    "ok": True,
-                    "request_id": a.request_id,
-                    "analysis_status": "completed",
-                    "verdict": verdict,
-                    "risk_score": 0.1,
-                    "environment": "sandbox",
-                },
-                a.request_id,
-            )
+            reviewer = lambda a: authorization(a, verdict)
             if verdict == "allow":
                 review, result = review_and_execute(
                     action, reviewer, lambda a, r: calls.append(a.request_id) or "sent"
@@ -80,6 +78,18 @@ class ContractTests(unittest.TestCase):
                 ),
                 lambda *_: self.fail("executed mismatched decision"),
             )
+
+    def test_review_only_and_invalid_claims_cannot_execute(self):
+        action=build(FIXTURES["cases"][0]["input"])
+        review=authorization(action)
+        for field,value in [("execute",False),("replayed",True),("action_digest","bad"),("expires_at_ms",0),("request_id","other")]:
+            bad=copy.deepcopy(review)
+            bad.raw["execution_claim"][field]=value
+            with self.assertRaises(ProximusError):
+                review_and_execute(action,lambda _:bad,lambda *_:self.fail("invalid claim executed"))
+        review.raw.pop("binding")
+        with self.assertRaises(ProximusError):
+            review_and_execute(action,lambda _:review,lambda *_:self.fail("review-only response executed"))
 
     def test_reviewer_mutation(self):
         action = build(FIXTURES["cases"][0]["input"])
@@ -273,17 +283,7 @@ class DomainTests(unittest.TestCase):
             calls = []
             review_and_sign_transaction(
                 SolanaPayment(**value),
-                lambda a: Review.parse(
-                    {
-                        "ok": True,
-                        "request_id": a.request_id,
-                        "analysis_status": "completed",
-                        "verdict": "allow",
-                        "risk_score": 0,
-                        "environment": "sandbox",
-                    },
-                    a.request_id,
-                ),
+                lambda a: authorization(a),
                 lambda tx, version: calls.append((tx, version)),
             )
             self.assertEqual(calls, [(value["transaction_base64"], value["version"])])

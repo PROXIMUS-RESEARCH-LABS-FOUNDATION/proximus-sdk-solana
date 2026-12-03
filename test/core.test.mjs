@@ -1,3 +1,4 @@
+import {authorization} from './authorization.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -38,12 +39,12 @@ test('allow-only execution and matching request IDs', async () => {
   await assert.rejects(reviewAndExecute(action, async () => decision('different'), async () => executed++));
   await assert.rejects(reviewAndExecute(action, async () => ({ ...decision(), analysis_status: 'unavailable' }), async () => executed++));
   assert.equal(executed, 0);
-  const result = await reviewAndExecute(action, async () => decision(), async () => ++executed);
+  const result = await reviewAndExecute(action, async a => authorization(a), async () => ++executed);
   assert.equal(result.result, 1);
 });
 test('execution receives an immutable snapshot despite mutation of original input', async () => {
   const original = structuredClone(action);
-  await reviewAndExecute(original, async () => { original.payload.amount_minor = '9999'; return decision(); }, async reviewed => {
+  await reviewAndExecute(original, async () => { original.payload.amount_minor = '9999'; return authorization(action); }, async reviewed => {
     assert.equal(reviewed.payload.amount_minor, '1000');
     assert.throws(() => { reviewed.payload.amount_minor = '9999'; }, TypeError);
   });
@@ -73,4 +74,20 @@ test('default uses the canonical hosted hostname without redirecting a secret', 
   const client = createClient({ apiKey: 'prox_test_local_secret', fetch: async url => { target = url; return Response.json(decision()); } });
   await client.review(action);
   assert.equal(target, 'https://api.proximus.sh/v1/review/action');
+});
+
+test('review-only or malformed execution claims never invoke a callback', async () => {
+ let calls=0;
+ const invalid=[decision(), ...[r=>delete r.execution_claim,r=>r.execution_claim.replayed=true,r=>r.execution_claim.execute=false,r=>r.execution_claim.action_digest='b'.repeat(64),r=>r.execution_claim.expires_at_ms=0,r=>r.binding.missing_checks=['decoded_effects'],r=>r.binding.action.payload.amount_minor='2'].map(m=>{const r=authorization(action);m(r);return r;})];
+ for (const r of invalid) await assert.rejects(reviewAndExecute(action,async()=>r,async()=>calls++));
+ assert.equal(calls,0);
+});
+test('backend authorization can reach wallet once and replay cannot',async()=>{
+ let claimed=false,expiry;const c=createClient(options(async(url,init)=>{
+ const body=JSON.parse(init.body);
+ if(url.endsWith('/review/action')){const r=authorization(body);expiry=r.binding.expires_at_ms;delete r.execution_claim;return Response.json(r);}
+ const r=authorization(body.action).execution_claim;r.expires_at_ms=expiry;r.expires_at=new Date(expiry).toISOString();r.replayed=claimed;r.execute=!claimed;claimed=true;return Response.json(r);
+ }));
+ let calls=0;await reviewAndExecute(action,a=>c.authorize(a),async()=>calls++);
+ await assert.rejects(reviewAndExecute(action,a=>c.authorize(a),async()=>calls++));assert.equal(calls,1);
 });

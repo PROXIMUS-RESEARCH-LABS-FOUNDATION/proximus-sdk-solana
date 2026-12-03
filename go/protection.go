@@ -74,6 +74,9 @@ func (c *Client) Protect(ctx context.Context, action Action, requirements *Prote
 	}
 	if requirements == nil {
 		requirements = &ProtectionRequirements{ExpectedEnvironment: environment, MaxAgeSeconds: 120, RequiredChecks: []string{"action_rules", "decoded_effects"}}
+		if stable.Network == "solana" {
+			requirements.RequiredChecks = append(requirements.RequiredChecks, "external_state")
+		}
 	}
 	if requirements.ExpectedEnvironment != environment {
 		return stable, Review{}, fail("ENVIRONMENT_MISMATCH", "API key and action environments differ.")
@@ -175,4 +178,50 @@ func WithContext(action Action, context map[string]any) (Action, error) {
 		stable.Context[key] = value
 	}
 	return stable.snapshot()
+}
+
+// Authorize creates a one-time authorization for a wallet reviewer adapter.
+func (c *Client) Authorize(ctx context.Context, action Action) (Review, error) {
+	_, authorized, err := ProtectAndExecute(ctx, c, action, action.RequestID, nil, func(_ context.Context, _ Action, claim ExecutionClaim, review Review) (Review, error) {
+		details := make(map[string]json.RawMessage, len(review.Details)+1)
+		for key, value := range review.Details {
+			details[key] = append(json.RawMessage(nil), value...)
+		}
+		details["execution_claim"], _ = json.Marshal(claim)
+		review.Details = details
+		return review, nil
+	})
+	return authorized, err
+}
+func (c *Client) Capabilities(ctx context.Context) (map[string]any, error) {
+	var out map[string]any
+	err := c.Request(ctx, "GET", "/v1/security/capabilities", nil, "", &out)
+	return out, err
+}
+func AuthorizedAction(original Action, review Review) (Action, error) {
+	var binding Binding
+	if json.Unmarshal(review.Details["binding"], &binding) != nil {
+		return Action{}, fail("NOT_EXECUTABLE", "Use a backend execution authorization, not a review-only response.")
+	}
+	bound, err := binding.Action.snapshot()
+	if err != nil {
+		return Action{}, err
+	}
+	comparison, _ := bound.snapshot()
+	if original.Protection == nil {
+		comparison.Protection = nil
+	}
+	expected, _ := encode(original, 65536)
+	actual, _ := encode(comparison, 65536)
+	if !bytes.Equal(expected, actual) {
+		return Action{}, fail("ACTION_CHANGED", "Authorization belongs to another action.")
+	}
+	if err = RequireExecutable(bound, review); err != nil {
+		return Action{}, err
+	}
+	var claim ExecutionClaim
+	if json.Unmarshal(review.Details["execution_claim"], &claim) != nil || !claim.OK || !claim.Execute || claim.Replayed || identifier(claim.ExecutionID) != nil || claim.RequestID != bound.RequestID || claim.Environment != review.Environment || claim.ActionDigest != binding.ActionDigest || claim.ExpiresAtMs != binding.ExpiresAtMs || claim.ExpiresAt.UnixMilli() != binding.ExpiresAtMs {
+		return Action{}, fail("EXECUTION_NOT_AUTHORIZED", "A fresh one-time execution authorization is required.")
+	}
+	return bound, nil
 }

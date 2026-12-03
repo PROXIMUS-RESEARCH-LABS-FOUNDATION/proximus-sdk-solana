@@ -34,12 +34,14 @@ pub fn public_key(value: &str) -> Result<()> {
 pub enum TransactionVersion {
     Legacy,
     V0,
+    V1,
 }
 impl Serialize for TransactionVersion {
     fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
         match self {
             Self::Legacy => s.serialize_str("legacy"),
             Self::V0 => s.serialize_u8(0),
+            Self::V1 => s.serialize_u8(1),
         }
     }
 }
@@ -50,8 +52,10 @@ impl<'de> Deserialize<'de> for TransactionVersion {
             Ok(Self::Legacy)
         } else if value.as_u64() == Some(0) {
             Ok(Self::V0)
+        } else if value.as_u64() == Some(1) {
+            Ok(Self::V1)
         } else {
-            Err(serde::de::Error::custom("Use legacy or v0"))
+            Err(serde::de::Error::custom("Use legacy, v0 or v1"))
         }
     }
 }

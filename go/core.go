@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "0.2.0-alpha.3"
+const Version = "0.2.0-alpha.4"
 
 type Error struct {
 	Code       string
@@ -296,7 +296,11 @@ func ReviewAndExecute[T any](ctx context.Context, action Action, reviewer Review
 	if e = ctx.Err(); e != nil {
 		return r, zero, e
 	}
-	result, e := execute(ctx, stable, r)
+	authorized, e := AuthorizedAction(stable, r)
+	if e != nil {
+		return r, zero, e
+	}
+	result, e := execute(ctx, authorized, r)
 	return r, result, e
 }
 

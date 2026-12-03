@@ -73,6 +73,43 @@
           "cluster": "devnet"
         }
       }
+    },
+    {
+      "name": "v1 transaction",
+      "input": {
+        "request_id": "solana_1",
+        "origin": "https://merchant.example",
+        "cluster": "devnet",
+        "account": "11111111111111111111111111111111",
+        "transaction_base64": "AQID",
+        "version": 1,
+        "transfers": [
+          {
+            "recipient": "11111111111111111111111111111111",
+            "lamports": "18446744073709551615"
+          }
+        ]
+      },
+      "expected": {
+        "request_id": "solana_1",
+        "origin": "https://merchant.example",
+        "network": "solana",
+        "action_type": "wallet_signature",
+        "account": "11111111111111111111111111111111",
+        "payload": {
+          "transaction_base64": "AQID",
+          "transaction_version": 1,
+          "transfers": [
+            {
+              "recipient": "11111111111111111111111111111111",
+              "lamports": "18446744073709551615"
+            }
+          ]
+        },
+        "context": {
+          "cluster": "devnet"
+        }
+      }
     }
   ],
   "invalid": [
@@ -169,7 +206,7 @@
         "cluster": "devnet",
         "account": "11111111111111111111111111111111",
         "transaction_base64": "AQID",
-        "version": 1,
+        "version": 2,
         "transfers": [
           {
             "recipient": "11111111111111111111111111111111",

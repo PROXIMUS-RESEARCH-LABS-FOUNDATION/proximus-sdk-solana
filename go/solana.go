@@ -33,12 +33,13 @@ type SolanaTransfer struct {
 	Lamports  string `json:"lamports"`
 }
 
-// Version is encoded as "legacy" or 0 on the API. Use LegacyTransaction or V0Transaction.
+// Version is encoded as "legacy" or 0 or 1 on the API.
 type TransactionVersion string
 
 const (
 	LegacyTransaction TransactionVersion = "legacy"
 	V0Transaction     TransactionVersion = "0"
+	V1Transaction     TransactionVersion = "1"
 )
 
 func (v TransactionVersion) MarshalJSON() ([]byte, error) {
@@ -47,8 +48,10 @@ func (v TransactionVersion) MarshalJSON() ([]byte, error) {
 		return []byte(`"legacy"`), nil
 	case V0Transaction:
 		return []byte(`0`), nil
+	case V1Transaction:
+		return []byte(`1`), nil
 	default:
-		return nil, invalid("Use legacy or v0 transaction version.")
+		return nil, invalid("Use legacy, v0 or v1 transaction version.")
 	}
 }
 func (v *TransactionVersion) UnmarshalJSON(b []byte) error {
@@ -57,8 +60,10 @@ func (v *TransactionVersion) UnmarshalJSON(b []byte) error {
 		*v = LegacyTransaction
 	case `0`:
 		*v = V0Transaction
+	case `1`:
+		*v = V1Transaction
 	default:
-		return invalid("Use legacy or v0 transaction version.")
+		return invalid("Use legacy, v0 or v1 transaction version.")
 	}
 	return nil
 }
@@ -74,7 +79,7 @@ type SolanaPayment struct {
 }
 
 func SolanaAction(p SolanaPayment) (Action, error) {
-	if !oneOf(p.Cluster, "mainnet-beta", "devnet", "testnet", "localnet") || !oneOf(string(p.Version), "legacy", "0") || len(p.Transfers) > 128 {
+	if !oneOf(p.Cluster, "mainnet-beta", "devnet", "testnet", "localnet") || !oneOf(string(p.Version), "legacy", "0", "1") || len(p.Transfers) > 128 {
 		return Action{}, invalid("Invalid cluster, version or transfers.")
 	}
 	if e := PublicKey(p.Account); e != nil {
@@ -112,8 +117,8 @@ func ReviewAndSignTransaction[T any](ctx context.Context, p SolanaPayment, revie
 	}
 	return ReviewAndExecute(ctx, a, reviewer, func(ctx context.Context, a Action, _ Review) (T, error) {
 		version := LegacyTransaction
-		if _, ok := a.Payload["transaction_version"].(json.Number); ok {
-			version = V0Transaction
+		if n, ok := a.Payload["transaction_version"].(json.Number); ok {
+			version = TransactionVersion(n.String())
 		}
 		return sign(ctx, a.Payload["transaction_base64"].(string), version)
 	})

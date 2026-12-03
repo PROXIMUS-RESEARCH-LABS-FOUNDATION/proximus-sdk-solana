@@ -1,3 +1,4 @@
+// The authenticated backend must return client.authorize(action), including its execution claim.
 import Foundation
 
 // iOS 15+/macOS 12+ example calling YOUR authenticated backend, not Proximus directly.

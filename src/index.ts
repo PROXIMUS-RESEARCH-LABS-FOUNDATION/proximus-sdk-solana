@@ -13,21 +13,21 @@ export function publicKey(value: string): string {
 }
 export interface SolanaPayment {
   requestId: string; origin: string; cluster: SolanaCluster; account: string;
-  transactionBase64: string; version: "legacy" | 0;
+  transactionBase64: string; version: "legacy" | 0 | 1;
   /** Optional caller-decoded transfer metadata; not verified against bytes by this alpha. */
   transfers?: { recipient: string; lamports: string | bigint }[];
 }
 export function solanaAction(input: SolanaPayment): ReviewAction {
   oneOf(input.cluster, ["mainnet-beta", "devnet", "testnet", "localnet"], "Solana cluster");
-  if (input.version !== "legacy" && input.version !== 0) throw new ProximusError("Unsupported Solana transaction version.", "VALIDATION");
+  if (input.version !== "legacy" && input.version !== 0 && input.version !== 1) throw new ProximusError("Unsupported Solana transaction version.", "VALIDATION");
   base64Bytes(input.transactionBase64, "transaction", 16384);
   if (input.transfers && input.transfers.length > 128) throw new ProximusError("Too many transfers.", "VALIDATION");
   const transfers = input.transfers?.map(t => ({ recipient: publicKey(t.recipient), lamports: integer(t.lamports, "lamports", (1n << 64n) - 1n) })) ?? [];
   return validateAction({ request_id: input.requestId, origin: input.origin, network: "solana", action_type: "wallet_signature", account: publicKey(input.account), payload: { transaction_base64: input.transactionBase64, transaction_version: input.version, transfers }, context: { cluster: input.cluster } });
 }
 /** Adapt your existing Wallet Standard or mobile signer; no private keys enter the SDK. */
-export function reviewAndSignTransaction<T>(input: SolanaPayment, reviewer: Reviewer, sign: (transactionBase64: string, version: "legacy" | 0) => Promise<T>, options?: RequestOptions) {
-  return reviewAndExecute(solanaAction(input), reviewer, action => sign(action.payload.transaction_base64 as string, action.payload.transaction_version as "legacy" | 0), options);
+export function reviewAndSignTransaction<T>(input: SolanaPayment, reviewer: Reviewer, sign: (transactionBase64: string, version: "legacy" | 0 | 1) => Promise<T>, options?: RequestOptions) {
+  return reviewAndExecute(solanaAction(input), reviewer, action => sign(action.payload.transaction_base64 as string, action.payload.transaction_version as "legacy" | 0 | 1), options);
 }
 export function createSolanaClient(options: ClientOptions) {
   const client = createClient(options);

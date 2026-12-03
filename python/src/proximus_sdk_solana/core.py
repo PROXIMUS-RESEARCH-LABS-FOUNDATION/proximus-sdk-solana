@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, TypeVar
 
-VERSION = "0.2.0-alpha.3"
+VERSION = "0.2.0-alpha.4"
 Verdict = Literal["allow", "challenge", "block"]
 T = TypeVar("T")
 
@@ -258,9 +258,9 @@ def review_and_execute(
     if not isinstance(result, Review):
         raise ProximusError("Invalid reviewer response.", "INVALID_RESPONSE")
     checked = Review.parse(result.raw, stable.request_id)
-    checked.require_allow()
+    authorized = authorized_action(stable, checked)
     cancelled(cancel)
-    return checked, execute(stable, checked)
+    return checked, execute(authorized, checked)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -424,7 +424,7 @@ class Client:
     def protect(self, action: Action, *, requirements=None, cancel=None):
         stable = action.validated()
         environment = "sandbox" if self._api_key.startswith("prox_test_") else "production"
-        stable.protection = {"expected_environment": environment, "max_age_seconds": 120, "required_checks": ["action_rules", "decoded_effects"], **(stable.protection or {}), **(requirements or {})}
+        stable.protection = {"expected_environment": environment, "max_age_seconds": 120, "required_checks": ["action_rules", "decoded_effects"] + (["external_state"] if stable.network == "solana" else []), **(stable.protection or {}), **(requirements or {})}
         if stable.protection["expected_environment"] != environment:
             raise ProximusError("API key and action environments differ.", "ENVIRONMENT_MISMATCH")
         return stable, self.review(stable, cancel=cancel)
@@ -439,6 +439,15 @@ class Client:
         require_executable(stable, review)
         cancelled(cancel)
         return review, execute(copy.deepcopy(stable), copy.deepcopy(claim), review)
+
+    def authorize(self, action: Action, *, execution_id=None, requirements=None, cancel=None):
+        def result(stable, claim, review):
+            return Review.parse({**review.raw, "execution_claim": claim}, stable.request_id)
+        _, authorized = self.protect_and_execute(action, result, execution_id=execution_id, requirements=requirements, cancel=cancel)
+        return authorized
+
+    def capabilities(self, *, cancel=None):
+        return self.request("/v1/security/capabilities", cancel=cancel)
 
     def report_execution(self, execution_id, status, transaction_reference=None, *, cancel=None):
         one_of(status, ("submitted", "failed", "unknown"), "execution status")
@@ -478,3 +487,21 @@ def with_context(action: Action, context: dict[str, Any]) -> Action:
             raise ProximusError("Context would replace a bound field.", "ACTION_CHANGED")
     stable.context = {**(stable.context or {}), **copy.deepcopy(context)}
     return stable.validated()
+
+
+def authorized_action(original: Action, review: Review) -> Action:
+    review.require_allow()
+    binding = review.raw.get("binding")
+    if not isinstance(binding, dict) or not isinstance(binding.get("action"), dict):
+        raise ProximusError("Use a backend execution authorization, not a review-only response.", "NOT_EXECUTABLE")
+    bound = Action(**copy.deepcopy(binding["action"])).validated()
+    comparison = bound.to_dict()
+    if original.protection is None:
+        comparison.pop("protection", None)
+    if comparison != original.to_dict():
+        raise ProximusError("Authorization belongs to another action.", "ACTION_CHANGED")
+    require_executable(bound, review)
+    claim = review.raw.get("execution_claim")
+    if not isinstance(claim, dict) or claim.get("ok") is not True or claim.get("execute") is not True or claim.get("replayed") is not False or claim.get("request_id") != bound.request_id or claim.get("environment") != review.environment or claim.get("action_digest") != binding["action_digest"] or claim.get("expires_at_ms") != binding["expires_at_ms"] or not isinstance(claim.get("execution_id"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", claim["execution_id"]):
+        raise ProximusError("A fresh one-time execution authorization is required.", "EXECUTION_NOT_AUTHORIZED")
+    return bound

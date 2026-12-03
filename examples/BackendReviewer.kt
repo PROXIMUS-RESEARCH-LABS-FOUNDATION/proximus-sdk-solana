@@ -1,3 +1,4 @@
+// The authenticated backend must return client.authorize(action), including its execution claim.
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream

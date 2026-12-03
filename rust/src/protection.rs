@@ -78,7 +78,15 @@ impl Client {
             .unwrap_or(ProtectionRequirements {
                 expected_environment: environment.into(),
                 max_age_seconds: 120,
-                required_checks: vec!["action_rules".into(), "decoded_effects".into()],
+                required_checks: if stable.network == "solana" {
+                    vec![
+                        "action_rules".into(),
+                        "decoded_effects".into(),
+                        "external_state".into(),
+                    ]
+                } else {
+                    vec!["action_rules".into(), "decoded_effects".into()]
+                },
             });
         if req.expected_environment != environment {
             return Err(error(
@@ -200,4 +208,77 @@ pub fn with_context(action: &Action, context: serde_json::Map<String, Value>) ->
     }
     stable.validate()?;
     Ok(stable)
+}
+
+pub fn authorized_action(original: &Action, review: &Review) -> Result<Action> {
+    let b = review.details.get("binding").ok_or_else(|| {
+        error(
+            "NOT_EXECUTABLE",
+            "Use a backend execution authorization, not a review-only response.",
+        )
+    })?;
+    let bound: Action = serde_json::from_value(b["action"].clone())
+        .map_err(|_| error("NOT_EXECUTABLE", "Invalid bound action."))?;
+    bound.validate()?;
+    let mut comparison = bound.clone();
+    if original.protection.is_none() {
+        comparison.protection = None;
+    }
+    if serde_json::to_value(original).ok() != serde_json::to_value(comparison).ok() {
+        return Err(error(
+            "ACTION_CHANGED",
+            "Authorization belongs to another action.",
+        ));
+    }
+    require_executable(&bound, review)?;
+    let claim: ExecutionClaim = serde_json::from_value(
+        review
+            .details
+            .get("execution_claim")
+            .cloned()
+            .unwrap_or(Value::Null),
+    )
+    .map_err(|_| {
+        error(
+            "EXECUTION_NOT_AUTHORIZED",
+            "A fresh one-time execution authorization is required.",
+        )
+    })?;
+    identifier(&claim.execution_id)?;
+    if !claim.ok
+        || !claim.execute
+        || claim.replayed
+        || claim.request_id != bound.request_id
+        || claim.environment != review.environment
+        || json!(claim.action_digest) != b["action_digest"]
+        || json!(claim.expires_at_ms) != b["expires_at_ms"]
+    {
+        return Err(error(
+            "EXECUTION_NOT_AUTHORIZED",
+            "Invalid or replayed execution authorization.",
+        ));
+    }
+    Ok(bound)
+}
+impl Client {
+    pub fn authorize(&self, action: &Action, cancel: &Cancellation) -> Result<Review> {
+        let (_, authorized) = self.protect_and_execute(
+            action,
+            &action.request_id,
+            None,
+            |_, claim, review| {
+                let mut authorized = review.clone();
+                authorized.details.insert(
+                    "execution_claim".into(),
+                    serde_json::to_value(claim).map_err(|_| invalid("Invalid claim."))?,
+                );
+                Ok(authorized)
+            },
+            cancel,
+        )?;
+        Ok(authorized)
+    }
+    pub fn capabilities(&self, cancel: &Cancellation) -> Result<Value> {
+        self.request("GET", "/v1/security/capabilities", None, None, cancel)
+    }
 }

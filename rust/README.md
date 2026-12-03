@@ -25,7 +25,7 @@ This alpha crate is available as a local archive. Extract it and add a path depe
 
 ```toml
 [dependencies]
-proximus-sdk-solana = { path = "./proximus-sdk-solana-0.2.0-alpha.3" }
+proximus-sdk-solana = { path = "./proximus-sdk-solana-0.2.0-alpha.4" }
 ```
 
 ```sh

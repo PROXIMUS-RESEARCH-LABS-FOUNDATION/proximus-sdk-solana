@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 PROXIMUS Research Labs Foundation
 /** Shared transport contract. Keep identical in all review SDK packages. */
-export const SDK_VERSION = "0.2.0-alpha.3";
+export const SDK_VERSION = "0.2.0-alpha.4";
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Network = "bank" | "evm" | "solana" | "bitcoin" | "agent" | "web";
 export type ActionType = "wallet_approval" | "wallet_signature" | "card_payment" | "bank_transfer" | "account_recovery" | "web_session" | "agent_action";
@@ -116,9 +116,9 @@ export async function reviewAndExecute<T>(action: ReviewAction, review: Reviewer
   const stable = validateAction(action);
   if (options?.signal?.aborted) throw new ProximusError("Request cancelled.", "ABORTED");
   const decision = validateReview(await review(stable, options), stable.request_id);
-  requireAllow(decision);
+  const authorized = authorizedAction(stable, decision);
   if (options?.signal?.aborted) throw new ProximusError("Request cancelled.", "ABORTED");
-  return { review: decision, result: await execute(stable, decision) };
+  return { review: decision, result: await execute(authorized, decision) };
 }
 async function readResponse(response: Response): Promise<unknown> {
   if (!response.body) throw new ProximusError("Empty API response.", "INVALID_RESPONSE");
@@ -225,21 +225,53 @@ export function requireExecutable(action: ReviewAction, review: Review, now = Da
     throw new ProximusError("Decision is stale, incomplete or does not bind this exact action and environment.", "NOT_EXECUTABLE");
   }
 }
+/** Validate a backend authorization before a frontend wallet callback. */
+export function authorizedAction(original: ReviewAction, review: Review): ReviewAction {
+  requireAllow(review);
+  const binding = review.binding as Record<string, unknown> | undefined;
+  if (!binding?.action) throw new ProximusError("Use a backend execution authorization, not a review-only response.", "NOT_EXECUTABLE");
+  const bound = validateAction(binding.action as ReviewAction);
+  const comparison = { ...bound };
+  if (!original.protection) delete comparison.protection;
+  if (!equalJson(original, comparison)) throw new ProximusError("Authorization belongs to another action.", "ACTION_CHANGED");
+  requireExecutable(bound, review);
+  requireExecutionClaim(bound, review, review.execution_claim as ExecutionClaim);
+  return bound;
+}
+function requireExecutionClaim(action: ReviewAction, review: Review, claim: ExecutionClaim): void {
+  const b = review.binding as Record<string, unknown>;
+  if (!claim || claim.ok !== true || claim.execute !== true || claim.replayed !== false || typeof claim.execution_id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(claim.execution_id) || claim.request_id !== action.request_id || claim.environment !== review.environment || claim.action_digest !== b.action_digest || claim.expires_at_ms !== b.expires_at_ms || Date.parse(claim.expires_at) !== claim.expires_at_ms || claim.expires_at_ms <= Date.now()) {
+    throw new ProximusError("A fresh one-time execution authorization is required. Reconcile before retrying.", "EXECUTION_NOT_AUTHORIZED");
+  }
+}
 function protectionMethods(client: {review: Reviewer; request: (path: string, method: "GET" | "POST", body?: unknown, id?: string, options?: RequestOptions) => Promise<unknown>}, environment: "sandbox" | "production") {
   const protect = async (action: ReviewAction, requirements: Partial<ProtectionRequirements> = {}, options?: RequestOptions) => {
-    const stable = validateAction({ ...action, protection: { expected_environment: environment, max_age_seconds: 120, required_checks: ["action_rules", "decoded_effects"], ...action.protection, ...requirements } });
+    const stable = validateAction({ ...action, protection: { expected_environment: environment, max_age_seconds: 120, required_checks: action.network === "solana" ? ["action_rules", "decoded_effects", "external_state"] : ["action_rules", "decoded_effects"], ...action.protection, ...requirements } });
     if (stable.protection!.expected_environment !== environment) throw new ProximusError("API key and action environments differ.", "ENVIRONMENT_MISMATCH");
     const review = await client.review(stable, options);
     return Object.freeze({ action: stable, review });
   };
   return {
     protect,
+    async authorize(action: ReviewAction, options: RequestOptions & { executionId?: string; requirements?: Partial<ProtectionRequirements> } = {}): Promise<Review> {
+      const checked = await protect(action, options.requirements, options);
+      requireExecutable(checked.action, checked.review);
+      const executionId = identifier(options.executionId ?? action.request_id, "execution ID");
+      const claim = await client.request("/v1/security/executions/claim", "POST", { action: checked.action, execution_id: executionId }, undefined, options) as ExecutionClaim;
+      requireExecutionClaim(checked.action, checked.review, claim);
+      if (claim.execution_id !== executionId) throw new ProximusError("Execution ID differs.", "EXECUTION_NOT_AUTHORIZED");
+      requireExecutable(checked.action, checked.review);
+      if (options.signal?.aborted) throw new ProximusError("Cancelled after authorization. Reconcile before retrying.", "ABORTED");
+      return snapshot({ ...checked.review, execution_claim: claim });
+    },
+    capabilities(options?: RequestOptions) { return client.request("/v1/security/capabilities", "GET", undefined, undefined, options); },
     async protectAndExecute<T>(action: ReviewAction, execute: (action: ReviewAction, claim: ExecutionClaim, review: Review) => Promise<T>, options: RequestOptions & { executionId?: string; requirements?: Partial<ProtectionRequirements> } = {}) {
       const checked = await protect(action, options.requirements, options);
       requireExecutable(checked.action, checked.review);
       const executionId = identifier(options.executionId ?? action.request_id, "execution ID");
       const claim = await client.request("/v1/security/executions/claim", "POST", { action: checked.action, execution_id: executionId }, undefined, options) as ExecutionClaim;
-      if (!claim || claim.ok !== true || claim.execute !== true || claim.replayed !== false || claim.execution_id !== executionId || claim.request_id !== checked.action.request_id || claim.environment !== environment || claim.action_digest !== (checked.review.binding as Record<string, unknown>).action_digest || claim.expires_at_ms !== (checked.review.binding as Record<string, unknown>).expires_at_ms || !Number.isFinite(Date.parse(claim.expires_at)) || Date.parse(claim.expires_at) <= Date.now()) throw new ProximusError("Execution was already claimed or could not be authorized. Reconcile with your provider before retrying.", "EXECUTION_NOT_AUTHORIZED");
+      requireExecutionClaim(checked.action, checked.review, claim);
+      if (claim.execution_id !== executionId) throw new ProximusError("Execution ID differs.", "EXECUTION_NOT_AUTHORIZED");
       requireExecutable(checked.action, checked.review);
       if (options.signal?.aborted) throw new ProximusError("Request cancelled after claim. Reconcile before retrying.", "ABORTED");
       // There is deliberately no callback retry. Use claim.execution_id as the

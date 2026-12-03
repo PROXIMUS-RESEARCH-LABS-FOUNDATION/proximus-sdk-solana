@@ -22,7 +22,7 @@ Transport uses HTTPS (loopback HTTP for local tests), rejects redirects, bounds 
 ## Python 3.10+
 
 ```sh
-python -m pip install https://www.proximus.sh/sdk/proximus_sdk_solana-0.2.0a3-py3-none-any.whl
+python -m pip install https://www.proximus.sh/sdk/proximus_sdk_solana-0.2.0a4-py3-none-any.whl
 ```
 
 ```python

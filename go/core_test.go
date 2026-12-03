@@ -86,7 +86,7 @@ func TestExecutionGates(t *testing.T) {
 	a := firstAction(t)
 	for _, v := range []Verdict{Allow, Challenge, Block} {
 		called := false
-		_, _, e := ReviewAndExecute(context.Background(), a, func(_ context.Context, a Action) (Review, error) { return decision(a, v), nil }, func(_ context.Context, _ Action, _ Review) (string, error) { called = true; return "sent", nil })
+		_, _, e := ReviewAndExecute(context.Background(), a, func(_ context.Context, a Action) (Review, error) { return authorization(a, v), nil }, func(_ context.Context, _ Action, _ Review) (string, error) { called = true; return "sent", nil })
 		if called != (v == Allow) || (e == nil) != (v == Allow) {
 			t.Fatalf("gate failed: %v %v", v, e)
 		}
@@ -233,7 +233,7 @@ func TestSolanaSignerVersions(t *testing.T) {
 	for _, c := range cases {
 		var p SolanaPayment
 		json.Unmarshal(c.Input, &p)
-		_, signed, e := ReviewAndSignTransaction(context.Background(), p, func(_ context.Context, a Action) (Review, error) { return decision(a, Allow), nil }, func(_ context.Context, tx string, version TransactionVersion) (string, error) {
+		_, signed, e := ReviewAndSignTransaction(context.Background(), p, func(_ context.Context, a Action) (Review, error) { return authorization(a, Allow), nil }, func(_ context.Context, tx string, version TransactionVersion) (string, error) {
 			if tx != p.TransactionBase64 || version != p.Version {
 				t.Fatal("wrong transaction/version")
 			}
@@ -261,5 +261,48 @@ func TestAdditionalDecisionMetadata(t *testing.T) {
 	}
 	if err := review.Validate(a.RequestID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func authorization(a Action, v Verdict) Review {
+	r := decision(a, v)
+	if a.Protection == nil {
+		a.Protection = &ProtectionRequirements{ExpectedEnvironment: "sandbox", MaxAgeSeconds: 120, RequiredChecks: []string{"action_rules", "decoded_effects"}}
+	}
+	expiry := time.Now().UnixMilli() + 120000
+	b := Binding{Version: "proximus-decision-v1", Action: a, Environment: r.Environment, ActionDigest: strings.Repeat("a", 64), Executable: true, RequiredChecks: a.Protection.RequiredChecks, MissingChecks: []string{}, ExpiresAtMs: expiry}
+	claim := ExecutionClaim{OK: true, ExecutionID: a.RequestID, RequestID: a.RequestID, Environment: r.Environment, ActionDigest: b.ActionDigest, Execute: true, Replayed: false, ExpiresAtMs: expiry, ExpiresAt: time.UnixMilli(expiry)}
+	rb, _ := json.Marshal(b)
+	rc, _ := json.Marshal(claim)
+	r.Details = map[string]json.RawMessage{"binding": rb, "execution_claim": rc}
+	return r
+}
+func TestReviewOnlyCannotExecute(t *testing.T) {
+	a := firstAction(t)
+	_, _, err := ReviewAndExecute(context.Background(), a, func(_ context.Context, a Action) (Review, error) { return decision(a, Allow), nil }, func(context.Context, Action, Review) (bool, error) {
+		t.Fatal("review-only response executed")
+		return true, nil
+	})
+	if err == nil {
+		t.Fatal("expected authorization rejection")
+	}
+	for _, field := range []string{"execute", "replayed", "action_digest", "expires_at_ms", "request_id"} {
+		r := authorization(a, Allow)
+		var claim map[string]any
+		json.Unmarshal(r.Details["execution_claim"], &claim)
+		switch field {
+		case "execute":
+			claim[field] = false
+		case "replayed":
+			claim[field] = true
+		case "expires_at_ms":
+			claim[field] = 0
+		default:
+			claim[field] = "wrong"
+		}
+		r.Details["execution_claim"], _ = json.Marshal(claim)
+		if _, e := AuthorizedAction(a, r); e == nil {
+			t.Fatalf("accepted invalid %s", field)
+		}
 	}
 }

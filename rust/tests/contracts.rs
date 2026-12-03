@@ -49,7 +49,7 @@ fn execution_gates() {
         let mut called = false;
         let result = review_and_execute(
             &a,
-            |a| Ok(decision(a, v)),
+            |a| Ok(authorization(a, v)),
             |_, _| {
                 called = true;
                 Ok("sent")
@@ -252,7 +252,7 @@ fn signer_versions() {
         let p: SolanaPayment = serde_json::from_value(c["input"].clone()).unwrap();
         let (_, signed) = review_and_sign_transaction(
             &p,
-            |a| Ok(decision(a, Verdict::Allow)),
+            |a| Ok(authorization(a, Verdict::Allow)),
             |tx, version| {
                 assert_eq!(tx, p.transaction_base64);
                 assert_eq!(version, p.version);
@@ -262,5 +262,51 @@ fn signer_versions() {
         )
         .unwrap();
         assert_eq!(signed, "signed");
+    }
+}
+
+fn authorization(a: &Action, verdict: Verdict) -> Review {
+    let mut bound = a.clone();
+    bound.protection.get_or_insert(ProtectionRequirements {
+        expected_environment: "sandbox".into(),
+        max_age_seconds: 120,
+        required_checks: vec!["action_rules".into(), "decoded_effects".into()],
+    });
+    let expiry = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+        + 120000;
+    let mut r = decision(a, verdict);
+    r.details.insert("binding".into(),json!({"version":"proximus-decision-v1","action":bound,"environment":"sandbox","action_digest":"a".repeat(64),"executable":true,"required_checks":bound.protection.as_ref().unwrap().required_checks,"missing_checks":[],"expires_at_ms":expiry}));
+    r.details.insert("execution_claim".into(),json!({"ok":true,"execution_id":a.request_id,"request_id":a.request_id,"environment":"sandbox","action_digest":"a".repeat(64),"execute":true,"replayed":false,"expires_at_ms":expiry,"expires_at":""}));
+    r
+}
+#[test]
+fn review_only_cannot_execute() {
+    let a = first_action();
+    let result: Result<(Review, ())> = review_and_execute(
+        &a,
+        |a| Ok(decision(a, Verdict::Allow)),
+        |_, _| panic!("review-only response executed"),
+        &Cancellation::new(),
+    );
+    assert!(result.is_err());
+    for (field, value) in [
+        ("execute", json!(false)),
+        ("replayed", json!(true)),
+        ("action_digest", json!("bad")),
+        ("expires_at_ms", json!(0)),
+        ("request_id", json!("wrong")),
+    ] {
+        let mut r = authorization(&a, Verdict::Allow);
+        r.details.get_mut("execution_claim").unwrap()[field] = value;
+        let result: Result<(Review, ())> = review_and_execute(
+            &a,
+            |_| Ok(r),
+            |_, _| panic!("invalid claim executed"),
+            &Cancellation::new(),
+        );
+        assert!(result.is_err());
     }
 }

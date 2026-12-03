@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-pub const VERSION: &str = "0.2.0-alpha.3";
+pub const VERSION: &str = "0.2.0-alpha.4";
 pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone)]
 pub struct Error {
@@ -254,7 +254,8 @@ pub fn review_and_execute<T>(
     review.validate(&stable.request_id)?;
     review.require_allow()?;
     cancel.check()?;
-    let output = execute(&stable, &review)?;
+    let authorized = crate::protection::authorized_action(&stable, &review)?;
+    let output = execute(&authorized, &review)?;
     Ok((review, output))
 }
 

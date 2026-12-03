@@ -1,6 +1,6 @@
 {
   "name": "@proximuslabs/sdk-solana",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "description": "Proximus solana API integration SDK - alpha",
   "type": "module",
   "main": "./dist/cjs/index.js",

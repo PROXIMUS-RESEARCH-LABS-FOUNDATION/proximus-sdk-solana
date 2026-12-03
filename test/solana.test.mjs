@@ -1,3 +1,4 @@
+import {authorization} from './authorization.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publicKey, solanaAction, reviewAndSignTransaction } from '../dist/esm/index.js';
@@ -8,12 +9,12 @@ test('validates public-key byte length and unsigned 64-bit amounts', () => {
   assert.equal(solanaAction(input).payload.transfers[0].lamports, '18446744073709551615');
   assert.throws(() => solanaAction({ ...input, transfers: [{ recipient: input.account, lamports: '18446744073709551616' }] }));
   assert.throws(() => solanaAction({ ...input, transactionBase64: 'bad!' }));
-  assert.throws(() => solanaAction({ ...input, version: 1 }));
+  assert.throws(() => solanaAction({ ...input, version: 2 }));
 });
 test('legacy and v0 support leaves signing to supplied wallet and denies block', async () => {
-  for (const version of ['legacy', 0]) {
+  for (const version of ['legacy', 0, 1]) {
     let calls = 0;
-    const review = verdict => async action => ({ ok: true, request_id: action.request_id, environment: 'sandbox', analysis_status: 'completed', verdict, risk_score: 0 });
+    const review = verdict => async action => authorization(action, verdict);
     await assert.rejects(reviewAndSignTransaction({ ...input, version }, review('block'), async () => calls++));
     assert.equal(calls, 0);
     await reviewAndSignTransaction({ ...input, version }, review('allow'), async (bytes, v) => { assert.equal(bytes, 'AQID'); assert.equal(v, version); calls++; });
