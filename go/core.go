@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "0.2.0-alpha.2"
+const Version = "0.2.0-alpha.3"
 
 type Error struct {
 	Code       string

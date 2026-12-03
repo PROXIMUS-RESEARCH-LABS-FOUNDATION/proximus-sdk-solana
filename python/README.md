@@ -1,29 +1,12 @@
 # Proximus Solana SDK
 
-Apache 2.0. Version 0.2.0a2 (release 0.2.0-alpha.2). This package uses the same hosted or self-hosted review API as the TypeScript SDK. It is an alpha integration client, not an independent security engine or wallet.
+Use this Python client to connect your application to the hosted PROXIMUS API. Create a dashboard API key and follow the [installation guide](https://www.proximus.sh/documentation/sdk-installation).
 
+## Protect an action
 
-## Protected execution in alpha.2
+Review the action before calling your signer or payment provider. The protected execution helper proceeds only when the action is allowed and all required checks completed. Blocked, incomplete and expired reviews stop execution.
 
-All four language packages include protected execution and native security fee APIs. Use `protectAndExecute` in TypeScript/JavaScript, `protect_and_execute` in Python/Rust or `ProtectAndExecute` in Go. These methods require an exact action binding, matching environment, completed required checks, a live decision and an atomic server execution claim. A replay never invokes the callback. Use the claim execution ID as your payment-provider idempotency key and reconcile uncertain outcomes before retrying.
-
-The default required checks are `action_rules` and `decoded_effects`. Request `isolation_forest`, `hidden_markov` or `threat_intelligence` when your workflow requires them. Missing artifacts or evidence stop protected execution. `withContext` / `with_context` / `WithContext` attaches backend-derived observations without replacing existing chain fields.
-
-The client exposes fee availability, quote and settlement methods. A quote never transfers funds. The application obtains payer consent and uses its existing signer. Missing fee destinations or tariffs return unavailable. Fees currently support configured native EVM, SOL, BTC and NEAR transfers. PSP application fees, token fees, automatic splitting and refunds require separate adapters.
-
-Existing review-only and callback helpers remain compatibility APIs. Use the protected client workflow for server authorization. A legacy self-hosted reference gateway without the new endpoints fails closed and cannot authorize these calls.
-
-See the [complete integration contract](https://www.proximus.sh/documentation/security-protected-execution) for all languages, HTTP/MCP methods, data handling and supported decoding. The 146-entry catalog is coverage metadata, not a claim that every threat detector ran. Runtime model coverage depends on a promoted artifact and matching input features.
-
-## Current SDK and hosted platform scope
-
-Reviewed 2026-11-06 against the alpha source and hosted documentation. Serialized legacy and v0 transaction envelopes with guarded signer callbacks. Complete instruction decoding, lookup-table resolution and signer/account binding remain responsibilities of the wallet integration.
-
-Agent wallet custody, the eligible $50/action automatic spending allowance, manual EVM bridging, workspace RPC overrides, protocol inventory and isolated contract tests are hosted dashboard workflows. They are not additional methods in this package. A dashboard session route is not an API-key SDK endpoint. API clients continue to use the documented review and monitoring contract at `https://api.proximus.sh`.
-
-Use [SDK capabilities](https://www.proximus.sh/documentation/sdk-capabilities) for the language and feature matrix, [this SDK's guide](https://www.proximus.sh/documentation/sdk-solana) for request examples and [SDK installation](https://www.proximus.sh/documentation/sdk-installation) for local alpha downloads. Registry publication is pending. Compare downloaded archives with the release [SHA256SUMS](https://www.proximus.sh/sdk/SHA256SUMS) before installation.
-
-For hosted workflows, see [testing tutorials](https://www.proximus.sh/documentation/testing-tutorial), [protocol testing](https://www.proximus.sh/documentation/protocol-testing), [interactive maps](https://www.proximus.sh/documentation/test-maps), [Agent wallets](https://www.proximus.sh/documentation/agent-wallets) and [RPC settings](https://www.proximus.sh/documentation/environment-variables).
+See the [integration guide](https://www.proximus.sh/documentation/security-protected-execution) for examples and supported checks. Each review shows which checks completed and whether the action can proceed.
 
 ## Connect
 
@@ -35,15 +18,11 @@ Amounts use exact strings. Card details, passwords, signing keys and raw custome
 
 Transport uses HTTPS (loopback HTTP for local tests), rejects redirects, bounds request/response sizes and does not automatically retry payment POSTs. Errors carry stable codes, HTTP status and Retry-After where available. Do not blindly retry a signing/provider operation after an uncertain response.
 
-## Local verification and live examples
-
-`fixtures.json` is generated from the TypeScript builders and copied unchanged into all language packages. Tests exercise real loopback HTTP, wire parity, rejection behavior and guarded execution. No test requires hosted credentials. Examples that create an API client are separate live requests. Run them only after supplying your own scoped Sandbox key, reviewing their input and accepting any API credit usage. The test commands do not require the model to be online.
 
 ## Python 3.10+
 
 ```sh
-python -m pip install .
-python -m unittest discover -s tests -v
+python -m pip install https://www.proximus.sh/sdk/proximus_sdk_solana-0.2.0a3-py3-none-any.whl
 ```
 
 ```python
@@ -65,3 +44,7 @@ python examples/review.py
 ```
 
 A Sandbox review key does not switch a wallet to a blockchain testnet. No real payment or signing callback should be connected while validating the integration.
+
+## Contributing
+
+Examples, documentation improvements and bug reports are welcome. See the repository's [contribution guide](../CONTRIBUTING.md).

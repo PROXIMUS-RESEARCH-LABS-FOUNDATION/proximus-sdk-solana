@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.3
+
+- Simplified installation and protected execution guidance across all languages.
+- Added contributor links and removed internal release notes from package documentation.
+- JavaScript packages use the `@proximuslabs` npm scope.
+
 ## Documentation refresh - 2026-11-06
 
 - Document the current SDK boundary separately from hosted wallets, RPC settings, testing and maps.

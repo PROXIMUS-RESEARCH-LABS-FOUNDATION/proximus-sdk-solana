@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 PROXIMUS Research Labs Foundation
 /** Shared transport contract. Keep identical in all review SDK packages. */
-export const SDK_VERSION = "0.2.0-alpha.2";
+export const SDK_VERSION = "0.2.0-alpha.3";
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Network = "bank" | "evm" | "solana" | "bitcoin" | "agent" | "web";
 export type ActionType = "wallet_approval" | "wallet_signature" | "card_payment" | "bank_transfer" | "account_recovery" | "web_session" | "agent_action";

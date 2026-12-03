@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, TypeVar
 
-VERSION = "0.2.0-alpha.2"
+VERSION = "0.2.0-alpha.3"
 Verdict = Literal["allow", "challenge", "block"]
 T = TypeVar("T")
 
