@@ -30,7 +30,8 @@ from proximus_sdk_solana import Client, Action, review_and_execute
 
 client = Client(api_key, base_url="https://api.proximus.sh")
 # Construct your typed SolanaPayment, then its action with solana_action().
-# review_and_execute(action, client.review, lambda checked, review: execute(checked))
+# client.protect_and_execute(action, execute, execution_id=order_execution_id)
+# execute receives the exact action, execution claim and review. Use provider idempotency.
 ```
 
 Standard library only at runtime. Synchronous I/O; use your async framework's worker-thread boundary. Optional `threading.Event` cancellation is checked before and after requests. The timeout bounds socket I/O, not a strict total wall-clock deadline. Heartbeat stop waits for an in-flight call to finish unless `wait=False`. No automatic retries.
